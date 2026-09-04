@@ -33,3 +33,11 @@ build/
 
 ### VS Code ###
 .vscode/
+node_modules/
+target/
+.idea/
+*.iml
+node_modules/
+target/
+.idea/
+*.iml
