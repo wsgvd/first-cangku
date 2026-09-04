@@ -1,0 +1,176 @@
+<template>
+  <div>
+    <van-nav-bar title="设备详情" left-text="返回" @click-left="router.back()" />
+    <div v-if="equipment" class="detail">
+      <van-image
+        :src="equipment.imageUrl || 'https://img.yzcdn.cn/vant/ipad.jpeg'"
+        width="100%"
+        height="280px"
+        fit="cover"
+      />
+      <div class="info">
+        <h2>{{ equipment.name }}</h2>
+        <div class="tags">
+          <van-tag type="primary">{{ equipment.labName }}</van-tag>
+          <van-tag
+            :type="equipment.statusDesc === '空闲' ? 'success' : 'warning'"
+            style="margin-left:8px;"
+          >
+            {{ equipment.statusDesc || '空闲' }}
+          </van-tag>
+        </div>
+        <div class="price">使用费：¥{{ equipment.fee }} / 次</div>
+        <div class="desc">{{ equipment.description }}</div>
+        <div class="meta">
+          <span>设备型号：{{ equipment.model || '无' }}</span>
+          <span style="margin-left:20px;">数量：{{ equipment.totalQuantity }}</span>
+        </div>
+
+        <!-- 预约表单 -->
+        <van-divider>预约申请</van-divider>
+        <van-form @submit="onReserve">
+          <van-field v-model="reserveForm.quantity" label="预约数量" placeholder="请输入数量" type="number" />
+          <van-field v-model="reserveForm.applicantName" label="申请人" placeholder="请输入姓名" />
+          <van-field v-model="reserveForm.applicantPhone" label="联系电话" placeholder="请输入电话" />
+          <van-field v-model="reserveForm.purpose" label="使用用途" placeholder="请输入使用用途" />
+          <van-field
+            v-model="reserveForm.startTime"
+            label="开始时间"
+            placeholder="请选择"
+            is-link
+            readonly
+            @click="showStartPicker = true"
+          />
+          <van-field
+            v-model="reserveForm.endTime"
+            label="结束时间"
+            placeholder="请选择"
+            is-link
+            readonly
+            @click="showEndPicker = true"
+          />
+          <div style="margin:16px;">
+            <van-button round block type="primary" native-type="submit" :loading="submitting">
+              提交预约
+            </van-button>
+          </div>
+        </van-form>
+      </div>
+    </div>
+    <van-empty v-else description="设备不存在" />
+
+    <!-- 时间选择器 -->
+    <van-datetime-picker
+      v-model:show="showStartPicker"
+      type="datetime"
+      title="选择开始时间"
+      @confirm="(val) => { reserveForm.startTime = formatTime(val); showStartPicker = false }"
+      @cancel="showStartPicker = false"
+    />
+    <van-datetime-picker
+      v-model:show="showEndPicker"
+      type="datetime"
+      title="选择结束时间"
+      @confirm="(val) => { reserveForm.endTime = formatTime(val); showEndPicker = false }"
+      @cancel="showEndPicker = false"
+    />
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { showToast } from 'vant'
+import request from '../utils/request'
+
+const route = useRoute()
+const router = useRouter()
+const equipment = ref(null)
+const submitting = ref(false)
+
+const reserveForm = ref({
+  quantity: 1,
+  applicantName: '',
+  applicantPhone: '',
+  purpose: '',
+  startTime: '',
+  endTime: ''
+})
+
+const showStartPicker = ref(false)
+const showEndPicker = ref(false)
+
+const formatTime = (date) => {
+  const d = new Date(date)
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' +
+         String(d.getDate()).padStart(2,'0') + ' ' +
+         String(d.getHours()).padStart(2,'0') + ':' +
+         String(d.getMinutes()).padStart(2,'0')
+}
+
+const fetchDetail = async () => {
+  const id = route.params.id
+  const res = await request.get(`/equipment/${id}`)
+  if (res.success) {
+    equipment.value = res.data
+  } else {
+    showToast('设备不存在')
+    router.back()
+  }
+}
+
+const onReserve = async () => {
+  const userId = 1 // 从Token解析，暂写死为1
+  submitting.value = true
+  try {
+    const data = {
+      userId,
+      equipmentId: equipment.value.id,
+      quantity: parseInt(reserveForm.value.quantity) || 1,
+      applicantName: reserveForm.value.applicantName || '用户',
+      applicantPhone: reserveForm.value.applicantPhone || '13800138000',
+      purpose: reserveForm.value.purpose || '实验使用',
+      startTime: reserveForm.value.startTime,
+      endTime: reserveForm.value.endTime
+    }
+    const res = await request.post('/reservation/create', data)
+    if (res.success) {
+      showToast({ message: '预约提交成功，等待审批', icon: 'success' })
+      router.push('/my-reservations')
+    } else {
+      showToast(res.message || '预约失败')
+    }
+  } catch (e) {
+    showToast('预约失败，请重试')
+  } finally {
+    submitting.value = false
+  }
+}
+
+onMounted(() => {
+  fetchDetail()
+})
+</script>
+
+<style scoped>
+.detail .info {
+  padding: 16px;
+}
+.tags { margin: 8px 0; }
+.price {
+  font-size: 24px;
+  color: #ee0a24;
+  font-weight: bold;
+  margin: 12px 0;
+}
+.desc {
+  color: #666;
+  margin: 8px 0;
+  line-height: 1.6;
+}
+.meta {
+  font-size: 13px;
+  color: #999;
+  margin: 12px 0;
+}
+</style>
