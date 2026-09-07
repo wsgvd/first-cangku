@@ -39,6 +39,8 @@ const list = ref([])
 const loading = ref(false)
 const finished = ref(false)
 
+const getApproverId = () => Number(localStorage.getItem('userId'))
+
 const fetchPending = async () => {
   const res = await request.get('/reservation/pending')
   if (res.success) {
@@ -47,9 +49,15 @@ const fetchPending = async () => {
 }
 
 const approve = async (id) => {
+  const approverId = getApproverId()
+  if (!approverId) {
+    showToast('登录信息已失效，请重新登录')
+    router.push('/login')
+    return
+  }
   try {
     await showConfirmDialog({ title: '确认通过', message: '确定通过该预约申请吗？' })
-    const res = await request.put(`/reservation/approve/${id}?approverId=1`)
+    const res = await request.put(`/reservation/approve/${id}?approverId=${approverId}`)
     if (res.success) {
       showToast({ message: '已通过', icon: 'success' })
       await fetchPending()
@@ -62,9 +70,15 @@ const approve = async (id) => {
 }
 
 const reject = async (id) => {
+  const approverId = getApproverId()
+  if (!approverId) {
+    showToast('登录信息已失效，请重新登录')
+    router.push('/login')
+    return
+  }
   try {
     await showConfirmDialog({ title: '确认拒绝', message: '确定拒绝该预约申请吗？' })
-    const res = await request.put(`/reservation/reject/${id}?reason=管理员拒绝`)
+    const res = await request.put(`/reservation/reject/${id}?approverId=${approverId}&reason=管理员拒绝`)
     if (res.success) {
       showToast({ message: '已拒绝', icon: 'success' })
       await fetchPending()

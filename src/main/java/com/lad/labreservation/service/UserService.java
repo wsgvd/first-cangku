@@ -3,6 +3,7 @@ package com.lad.labreservation.service;
 import com.lad.labreservation.dto.LoginDTO;
 import com.lad.labreservation.dto.RegisterDTO;
 import com.lad.labreservation.entity.User;
+import java.util.List;
 
 public interface UserService {
 
@@ -20,4 +21,8 @@ public interface UserService {
 
     // 更新用户状态（禁用/启用）
     boolean updateStatus(Integer id, Integer status);
+
+    List<User> findAll();
+
+    boolean updateProfile(Integer id, String nickname, String avatar);
 }

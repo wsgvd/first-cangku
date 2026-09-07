@@ -16,6 +16,10 @@ instance.interceptors.response.use(
   response => response.data,
   error => {
     const data = error.response?.data
+    if (error.response?.status === 401) {
+      localStorage.clear()
+      if (window.location.pathname !== '/login') window.location.assign('/login')
+    }
     const message =
       data?.message ||
       data?.msg ||
@@ -23,7 +27,7 @@ instance.interceptors.response.use(
         ? '后端服务未启动或网络异常，请检查 http://localhost:8080 是否可用'
         : '请求失败')
 
-    showToast(message)
+    if (error.response?.status !== 401) showToast(message)
     return Promise.reject(error)
   }
 )

@@ -28,10 +28,33 @@ public class ReservationServiceImpl implements ReservationService {
     public Reservation createReservation(Integer userId, Integer equipmentId, Integer quantity,
                                          String applicantName, String applicantPhone, String purpose,
                                          LocalDateTime startTime, LocalDateTime endTime) {
+        if (userId == null || equipmentId == null) throw new RuntimeException("用户和设备不能为空");
+        if (quantity == null || quantity <= 0) throw new RuntimeException("预约数量必须大于0");
+        if (startTime == null || endTime == null || !endTime.isAfter(startTime)) {
+            throw new RuntimeException("预约结束时间必须晚于开始时间");
+        }
+        if (startTime.isBefore(LocalDateTime.now())) throw new RuntimeException("开始时间不能早于当前时间");
+
         Equipment equipment = equipmentService.findById(equipmentId);
         if (equipment == null) throw new RuntimeException("设备不存在");
-        if (equipment.getTotalQuantity() < quantity) throw new RuntimeException("设备数量不足");
+        if (equipment.getTotalQuantity() == null || equipment.getTotalQuantity() < quantity) {
+            throw new RuntimeException("设备数量不足");
+        }
         if (equipment.getStatus() != 1) throw new RuntimeException("设备当前不可预约");
+
+        LambdaQueryWrapper<Reservation> conflictQuery = new LambdaQueryWrapper<>();
+        conflictQuery.eq(Reservation::getEquipmentId, equipmentId)
+            .in(Reservation::getStatus, "PENDING", "APPROVED")
+            .lt(Reservation::getStartTime, endTime)
+            .gt(Reservation::getEndTime, startTime);
+        int reservedQuantity = reservationMapper.selectList(conflictQuery).stream()
+            .map(Reservation::getQuantity)
+            .filter(value -> value != null)
+            .mapToInt(Integer::intValue)
+            .sum();
+        if (reservedQuantity + quantity > equipment.getTotalQuantity()) {
+            throw new RuntimeException("该时间段设备可用数量不足");
+        }
 
         // 扣减可用数量（实际项目中可改为扣减库存）
         // 这里简单演示，不真正扣减，只做数量校验
@@ -64,6 +87,11 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Override
+    public Reservation findById(Integer reservationId) {
+        return reservationMapper.selectById(reservationId);
+    }
+
+    @Override
     public List<Reservation> findAllPending() {
         LambdaQueryWrapper<Reservation> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Reservation::getStatus, "PENDING");
@@ -72,6 +100,10 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public boolean approveReservation(Integer reservationId, Integer approverId) {
+        Reservation existing = reservationMapper.selectById(reservationId);
+        if (existing == null || !"PENDING".equals(existing.getStatus())) {
+            return false;
+        }
         Reservation r = new Reservation();
         r.setId(reservationId);
         r.setStatus("APPROVED");
@@ -81,19 +113,36 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     @Override
-    public boolean rejectReservation(Integer reservationId, String reason) {
+    public boolean rejectReservation(Integer reservationId, Integer approverId, String reason) {
+        if (approverId == null) {
+            return false;
+        }
+        Reservation existing = reservationMapper.selectById(reservationId);
+        if (existing == null || !"PENDING".equals(existing.getStatus())) {
+            return false;
+        }
         Reservation r = new Reservation();
         r.setId(reservationId);
         r.setStatus("REJECTED");
+        r.setApproverId(approverId);
+        r.setApproveTime(LocalDateTime.now());
         r.setRejectReason(reason);
         return reservationMapper.updateById(r) > 0;
     }
 
     @Override
     public boolean cancelReservation(Integer reservationId) {
+        if (reservationId == null) {
+            return false;
+        }
+        Reservation reservation = reservationMapper.selectById(reservationId);
+        if (reservation == null || !"PENDING".equals(reservation.getStatus())) {
+            return false;
+        }
         Reservation r = new Reservation();
         r.setId(reservationId);
         r.setStatus("CANCELLED");
+        r.setUpdateTime(LocalDateTime.now());
         return reservationMapper.updateById(r) > 0;
     }
 

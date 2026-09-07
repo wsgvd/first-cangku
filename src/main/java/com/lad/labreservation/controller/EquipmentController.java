@@ -2,6 +2,8 @@ package com.lad.labreservation.controller;
 
 import com.lad.labreservation.entity.Equipment;
 import com.lad.labreservation.service.EquipmentService;
+import com.lad.labreservation.service.OperationLogService;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
@@ -15,6 +17,8 @@ public class EquipmentController {
 
     @Autowired
     private EquipmentService equipmentService;
+    @Autowired
+    private OperationLogService operationLogService;
 
     @GetMapping("/list")
     public Map<String, Object> list() {
@@ -43,6 +47,7 @@ public class EquipmentController {
     public Map<String, Object> add(@RequestBody Equipment equipment) {
         Map<String, Object> result = new HashMap<>();
         boolean success = equipmentService.addEquipment(equipment);
+        if (success) operationLogService.record(currentUsername(), "EQUIPMENT_CREATE", "EQUIPMENT", equipment.getId(), equipment.getName());
         result.put("success", success);
         return result;
     }
@@ -51,6 +56,7 @@ public class EquipmentController {
     public Map<String, Object> update(@RequestBody Equipment equipment) {
         Map<String, Object> result = new HashMap<>();
         boolean success = equipmentService.updateEquipment(equipment);
+        if (success) operationLogService.record(currentUsername(), "EQUIPMENT_UPDATE", "EQUIPMENT", equipment.getId(), equipment.getName());
         result.put("success", success);
         return result;
     }
@@ -59,7 +65,13 @@ public class EquipmentController {
     public Map<String, Object> delete(@PathVariable Integer id) {
         Map<String, Object> result = new HashMap<>();
         boolean success = equipmentService.deleteEquipment(id);
+        if (success) operationLogService.record(currentUsername(), "EQUIPMENT_DELETE", "EQUIPMENT", id, "软删除设备");
         result.put("success", success);
         return result;
+    }
+
+    private String currentUsername() {
+        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return principal == null ? "unknown" : principal.toString();
     }
 }

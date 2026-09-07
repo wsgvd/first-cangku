@@ -12,6 +12,8 @@ public class User {
     @TableId(type = IdType.AUTO)
     private Integer id;
     private String username;
+    private String nickname;
+    private String avatar;
     private String password;
     private String phone;
     private String role;

@@ -5,7 +5,7 @@
         <h1>🔬 设备预约</h1>
         <p>实验室设备预约管理系统</p>
       </div>
-      <van-form @submit="onLogin">
+      <van-form @submit="isRegistering ? onRegister() : onLogin()">
         <van-cell-group inset>
           <van-field
             v-model="username"
@@ -22,6 +22,23 @@
             left-icon="lock-o"
             clearable
           />
+          <van-field
+            v-if="isRegistering"
+            v-model="confirmPassword"
+            type="password"
+            label="确认密码"
+            placeholder="请再次输入密码"
+            left-icon="lock-o"
+            clearable
+          />
+          <van-field
+            v-if="isRegistering"
+            v-model="phone"
+            label="手机号"
+            placeholder="请输入手机号（可选）"
+            left-icon="phone-o"
+            clearable
+          />
         </van-cell-group>
         <div style="margin: 20px 16px;">
           <van-button
@@ -30,9 +47,12 @@
             type="primary"
             native-type="submit"
             :loading="loading"
-          >
-            登录
+            >
+            {{ isRegistering ? '注册' : '登录' }}
           </van-button>
+        </div>
+        <div class="switch-mode" @click="isRegistering = !isRegistering">
+          {{ isRegistering ? '已有账号？返回登录' : '没有账号？立即注册' }}
         </div>
         <div style="text-align:center; color:#999; font-size:12px; line-height:1.8;">
           管理员：admin / 123456<br>
@@ -45,14 +65,18 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import request from '../utils/request'
 
 const username = ref('admin')
 const password = ref('123456')
+const confirmPassword = ref('')
+const phone = ref('')
+const isRegistering = ref(false)
 const loading = ref(false)
 const router = useRouter()
+const route = useRoute()
 
 const onLogin = async () => {
   if (!username.value || !password.value) {
@@ -67,15 +91,50 @@ const onLogin = async () => {
     })
     if (res.success) {
       localStorage.setItem('token', res.token)
+      localStorage.setItem('userId', String(res.userId))
       localStorage.setItem('username', res.username)
+      localStorage.setItem('nickname', res.nickname || res.username)
+      localStorage.setItem('avatar', res.avatar || '')
       localStorage.setItem('role', res.role || 'USER')
       showToast({ message: '登录成功', icon: 'success' })
-      router.push('/equipments')
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/home'
+      router.push(redirect.startsWith('/') ? redirect : '/home')
     } else {
       showToast(res.message || '登录失败')
     }
   } catch (e) {
     console.error('login error:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+const onRegister = async () => {
+  if (!username.value || !password.value) {
+    showToast('请输入账号和密码')
+    return
+  }
+  if (password.value !== confirmPassword.value) {
+    showToast('两次输入的密码不一致')
+    return
+  }
+  loading.value = true
+  try {
+    const res = await request.post('/user/register', {
+      username: username.value,
+      password: password.value,
+      phone: phone.value
+    })
+    if (res.success) {
+      showToast({ message: '注册成功，请登录', icon: 'success' })
+      isRegistering.value = false
+      password.value = ''
+      confirmPassword.value = ''
+    } else {
+      showToast(res.message || '注册失败')
+    }
+  } catch (e) {
+    console.error('register error:', e)
   } finally {
     loading.value = false
   }
@@ -110,5 +169,12 @@ const onLogin = async () => {
   color: #999;
   font-size: 14px;
   margin-top: 6px;
+}
+.switch-mode {
+  color: #1989fa;
+  text-align: center;
+  font-size: 13px;
+  margin: 12px 0;
+  cursor: pointer;
 }
 </style>

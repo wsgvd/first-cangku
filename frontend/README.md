@@ -1,5 +1,62 @@
-# Vue 3 + Vite
+# 实验室设备预约管理系统
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+基于 Vue 3、Vite、Vue Router、Vant 和 Axios 的实验室设备预约管理前端，支持普通用户和管理员两类角色。
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+## 功能模块
+
+- 用户注册、登录、退出和个人资料维护
+- 设备浏览、搜索、详情查看和管理员设备维护
+- 设备预约、预约记录、取消和完成
+- 管理员预约审批、用户状态管理和操作日志
+- 通知中心、在线咨询、设备评论与评论投票
+- 管理看板、预约状态统计和预约数据导出
+
+## 环境要求
+
+- Node.js 18 或更高版本
+- 后端服务默认运行在 `http://localhost:8080`
+- 后端接口统一使用 `/api` 前缀
+
+## 安装与运行
+
+```sh
+npm install
+npm run dev
+```
+
+开发服务器默认地址为 `http://localhost:5173`。Vite 会将 `/api` 请求代理到后端 `http://localhost:8080`。
+
+## 打包与预览
+
+```sh
+npm run build
+npm run preview
+```
+
+`npm run build` 会生成生产文件到 `dist/` 目录；`npm run preview` 用于本地预览生产构建结果。
+
+## 测试账号
+
+测试账号由后端初始化数据提供。当前前端演示约定为：
+
+- 管理员：`admin / 123456`
+- 普通用户：`user / 123456`
+
+正式部署时请删除页面中的演示账号提示，并修改初始化密码。
+
+## 目录说明
+
+```text
+src/
+	components/     通用组件
+	router/         路由与登录权限控制
+	utils/          Axios 请求封装
+	views/          用户、设备、预约和管理页面
+```
+
+## 交付前检查
+
+1. 确认后端接口、数据库和初始化数据可正常启动。
+2. 使用普通用户和管理员分别验证预约、审批、取消和完成流程。
+3. 验证后端对管理员接口进行真正的角色校验，不能只依赖前端路由。
+4. 执行 `npm run build`，将 `dist/` 部署到静态资源服务器。

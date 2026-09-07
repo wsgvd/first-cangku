@@ -12,6 +12,7 @@ frontend/node_modules/
 .factorypath
 .project
 .settings
+*.log
 .springBeans
 .sts4-cache
 

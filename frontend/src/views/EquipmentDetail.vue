@@ -26,6 +26,45 @@
           <span style="margin-left:20px;">数量：{{ equipment.totalQuantity }}</span>
         </div>
 
+        <van-divider>用户评论</van-divider>
+        <van-cell-group inset>
+          <van-field
+            v-model="commentContent"
+            type="textarea"
+            rows="2"
+            autosize
+            maxlength="1000"
+            show-word-limit
+            placeholder="分享你的使用体验"
+          />
+          <van-button block type="primary" plain :loading="commenting" @click="submitComment()">
+            发表评论
+          </van-button>
+        </van-cell-group>
+        <div v-for="comment in rootComments" :key="comment.id" class="comment-item">
+          <div class="comment-content">{{ comment.content }}</div>
+          <div class="comment-meta">{{ comment.username || `用户 #${comment.userId}` }} · {{ comment.createTime }}</div>
+          <div class="comment-actions">
+            <van-button size="mini" plain @click="vote(comment.id, 'LIKE')">赞 {{ comment.likeCount }}</van-button>
+            <van-button size="mini" plain @click="vote(comment.id, 'DISLIKE')">踩 {{ comment.dislikeCount }}</van-button>
+            <van-button size="mini" plain @click="replyTo = comment.id">回复</van-button>
+          </div>
+          <div v-for="reply in repliesFor(comment.id)" :key="reply.id" class="reply-item">
+            <div>{{ reply.content }}</div>
+            <small>{{ reply.username || `用户 #${reply.userId}` }} · {{ reply.createTime }}</small>
+          </div>
+          <van-field
+            v-if="replyTo === comment.id"
+            v-model="replyContent"
+            placeholder="输入回复"
+            maxlength="1000"
+            @keyup.enter="submitComment(comment.id)"
+          />
+          <van-button v-if="replyTo === comment.id" size="small" type="primary" @click="submitComment(comment.id)">
+            发送回复
+          </van-button>
+        </div>
+
         <!-- 预约表单 -->
         <van-divider>预约申请</van-divider>
         <van-form @submit="onReserve">
@@ -78,7 +117,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import request from '../utils/request'
@@ -87,6 +126,11 @@ const route = useRoute()
 const router = useRouter()
 const equipment = ref(null)
 const submitting = ref(false)
+const comments = ref([])
+const commentContent = ref('')
+const replyContent = ref('')
+const replyTo = ref(null)
+const commenting = ref(false)
 
 const reserveForm = ref({
   quantity: 1,
@@ -119,19 +163,92 @@ const fetchDetail = async () => {
   }
 }
 
+const fetchComments = async () => {
+  const res = await request.get(`/comments/equipment/${route.params.id}`)
+  if (res.success) comments.value = res.data || []
+}
+
+const rootComments = computed(() => comments.value.filter(comment => !comment.parentId))
+const repliesFor = (commentId) => comments.value.filter(comment => comment.parentId === commentId)
+
+const submitComment = async (parentId = null) => {
+  const content = parentId ? replyContent.value : commentContent.value
+  if (!content.trim()) {
+    showToast('请输入评论内容')
+    return
+  }
+  commenting.value = true
+  try {
+    const res = await request.post('/comments', {
+      equipmentId: Number(route.params.id),
+      parentId,
+      content
+    })
+    if (res.success) {
+      commentContent.value = ''
+      replyContent.value = ''
+      replyTo.value = null
+      await fetchComments()
+    } else {
+      showToast(res.message || '发表失败')
+    }
+  } finally {
+    commenting.value = false
+  }
+}
+
+const vote = async (commentId, type) => {
+  const res = await request.post(`/comments/${commentId}/vote?type=${type}`)
+  if (res.success) await fetchComments()
+  else showToast(res.message || '操作失败')
+}
+
 const onReserve = async () => {
-  const userId = 1 // 从Token解析，暂写死为1
+  const userId = Number(localStorage.getItem('userId'))
+  if (!userId) {
+    showToast('登录信息已失效，请重新登录')
+    router.push('/login')
+    return
+  }
+  const form = reserveForm.value
+  const quantity = Number(form.quantity)
+  const startTime = form.startTime ? new Date(form.startTime) : null
+  const endTime = form.endTime ? new Date(form.endTime) : null
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    showToast('预约数量必须为正整数')
+    return
+  }
+  if (equipment.value.totalQuantity && quantity > equipment.value.totalQuantity) {
+    showToast('预约数量不能超过设备总数')
+    return
+  }
+  if (!form.applicantName.trim() || !form.applicantPhone.trim() || !form.purpose.trim()) {
+    showToast('请完整填写申请人、联系电话和使用用途')
+    return
+  }
+  if (!startTime || !endTime) {
+    showToast('请选择预约起止时间')
+    return
+  }
+  if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime()) || endTime <= startTime) {
+    showToast('结束时间必须晚于开始时间')
+    return
+  }
+  if (startTime <= new Date()) {
+    showToast('开始时间必须晚于当前时间')
+    return
+  }
   submitting.value = true
   try {
     const data = {
       userId,
       equipmentId: equipment.value.id,
-      quantity: parseInt(reserveForm.value.quantity) || 1,
-      applicantName: reserveForm.value.applicantName || '用户',
-      applicantPhone: reserveForm.value.applicantPhone || '13800138000',
-      purpose: reserveForm.value.purpose || '实验使用',
-      startTime: reserveForm.value.startTime,
-      endTime: reserveForm.value.endTime
+      quantity,
+      applicantName: form.applicantName.trim(),
+      applicantPhone: form.applicantPhone.trim(),
+      purpose: form.purpose.trim(),
+      startTime: form.startTime,
+      endTime: form.endTime
     }
     const res = await request.post('/reservation/create', data)
     if (res.success) {
@@ -149,6 +266,7 @@ const onReserve = async () => {
 
 onMounted(() => {
   fetchDetail()
+  fetchComments()
 })
 </script>
 
@@ -172,5 +290,29 @@ onMounted(() => {
   font-size: 13px;
   color: #999;
   margin: 12px 0;
+}
+.comment-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid #f2f3f5;
+}
+.comment-content {
+  color: #323233;
+  line-height: 1.5;
+}
+.comment-meta,
+.reply-item small {
+  color: #969799;
+  font-size: 12px;
+}
+.comment-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.reply-item {
+  margin: 10px 0 0 16px;
+  padding: 8px;
+  background: #f7f8fa;
+  border-radius: 4px;
 }
 </style>
