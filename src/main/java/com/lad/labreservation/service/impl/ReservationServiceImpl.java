@@ -3,9 +3,9 @@ package com.lad.labreservation.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lad.labreservation.entity.Equipment;
 import com.lad.labreservation.entity.Reservation;
+import com.lad.labreservation.mapper.EquipmentMapper;
 import com.lad.labreservation.mapper.ReservationMapper;
 import com.lad.labreservation.service.ReservationService;
-import com.lad.labreservation.service.EquipmentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +21,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Autowired
     private ReservationMapper reservationMapper;
     @Autowired
-    private EquipmentService equipmentService;
+    private EquipmentMapper equipmentMapper;
 
     @Override
     @Transactional
@@ -35,7 +35,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
         if (startTime.isBefore(LocalDateTime.now())) throw new RuntimeException("开始时间不能早于当前时间");
 
-        Equipment equipment = equipmentService.findById(equipmentId);
+        Equipment equipment = equipmentMapper.lockById(equipmentId);
         if (equipment == null) throw new RuntimeException("设备不存在");
         if (equipment.getTotalQuantity() == null || equipment.getTotalQuantity() < quantity) {
             throw new RuntimeException("设备数量不足");
