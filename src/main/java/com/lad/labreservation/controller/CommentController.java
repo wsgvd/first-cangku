@@ -27,10 +27,12 @@ public class CommentController {
         List<Map<String, Object>> comments = new ArrayList<>();
         for (EquipmentComment comment : commentService.findByEquipment(equipmentId)) {
             Map<String, Object> item = new HashMap<>();
+            User user = userService.findById(comment.getUserId());
             item.put("id", comment.getId());
             item.put("equipmentId", comment.getEquipmentId());
             item.put("userId", comment.getUserId());
-            item.put("username", userService.findById(comment.getUserId()).getUsername());
+            item.put("username", user != null ? user.getUsername() : "用户 #" + comment.getUserId());
+            item.put("avatar", user != null ? user.getAvatar() : "");
             item.put("parentId", comment.getParentId());
             item.put("content", comment.getContent());
             item.put("likeCount", comment.getLikeCount());
