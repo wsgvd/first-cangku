@@ -14,7 +14,7 @@
       <van-grid-item icon="shop-o" text="设备预约" @click="router.push('/equipments')" />
       <van-grid-item icon="records" text="我的预约" @click="router.push('/my-reservations')" />
       <van-grid-item icon="chat-o" text="在线聊天" @click="router.push('/chat')" />
-      <van-grid-item icon="bell" text="我的通知" @click="router.push('/notifications')" />
+      <van-grid-item icon="bell" text="通知" @click="router.push('/notifications')" />
     </van-grid>
 
     <van-cell-group v-if="isAdmin" inset title="管理功能">
